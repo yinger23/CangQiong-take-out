@@ -22,6 +22,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -238,5 +239,59 @@ public class OrderServiceImpl implements OrderService {
         }).collect(Collectors.toList());
         // 插入购物车数据
         shoppingCartMapper.insertBatch(shoppingCartList);
+    }
+
+    /**
+     * 订单搜索
+     * @param orderPageQueryDTO
+     * @return
+     */
+    @Override
+    public PageResult conditionSearch(OrdersPageQueryDTO orderPageQueryDTO) {
+        // 设置分页
+        PageHelper.startPage(orderPageQueryDTO.getPage(), orderPageQueryDTO.getPageSize());
+        // 分页查询订单
+        Page<Orders> page = orderMapper.pageQuery(orderPageQueryDTO);
+        // 部分订单状态，需要额外返回订单菜品信息，将Orders转化为OrderVO
+        List<OrderVO> list = getOrderVOList(page);
+        return new PageResult(page.getTotal(), list);
+    }
+
+    /**
+     * 将Orders转化为OrderVO
+     * @param page
+     * @return
+     */
+    private List<OrderVO> getOrderVOList(Page<Orders> page) {
+        List<OrderVO> ordersVOList = new ArrayList<>();
+        List<Orders> ordersList = page.getResult();
+        if(!CollectionUtils.isEmpty(ordersList)) {
+            for (Orders orders : ordersList) {
+                OrderVO orderVO = new OrderVO();
+                BeanUtils.copyProperties(orders, orderVO);
+                // 将订单菜品信息封装到orderVO中，并添加到orderVOList
+                orderVO.setOrderDishes(getOrderDishesStr(orders));
+                ordersVOList.add(orderVO);
+            }
+        }
+        return ordersVOList;
+    }
+
+    /**
+     * 根据订单id获取菜品信息字符串
+     *
+     * @param orders
+     * @return
+     */
+    private String getOrderDishesStr(Orders orders) {
+        // 查询订单菜品详情信息（订单中的菜品和数量）
+        List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(orders.getId());
+        // 遍历订单菜品详情列表，将菜品信息拼接为字符串（格式：宫保鸡丁*3；）
+        List<String> collect = orderDetailList.stream().map(
+                        orderDetail ->
+                                orderDetail.getName() + "*" + orderDetail.getNumber() + ";")
+                .collect(Collectors.toList());
+        // 将该订单对应的所有菜品信息拼接在一起
+        return String.join("", collect);
     }
 }
