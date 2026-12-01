@@ -63,4 +63,10 @@ public interface OrderService {
      * @return
      */
     PageResult conditionSearch(OrdersPageQueryDTO orderPageQueryDTO);
+
+    /**
+     * 客户催单
+     * @param id
+     */
+    void reminder(Long id);
 }
